@@ -147,3 +147,18 @@ fetchTodos() receives the response as if it came from a real server
 8. **Works with any fetch-based library** — because MSW intercepts at the network level, it works transparently with `fetch`, `axios`, `react-query`, `swr`, `apollo`, or any other HTTP client. No library-specific adapter needed.
 
 ---
+
+## Tanstack Query
+
+TanStack Query is hands down one of the best libraries for managing server state. It works amazingly well out-of-the-box, with zero-config, and can be customized to your liking as your application grows.
+
+It helps in solving problems like
+
+- Caching... (possibly the hardest thing to do in programming)
+- Deduping multiple requests for the same data into a single request
+- Updating "out of date" data in the background
+- Knowing when data is "out of date"
+- Reflecting updates to data as quickly as possible
+- Performance optimizations like pagination and lazy loading data
+- Managing memory and garbage collection of server state
+- Memoizing query results with structural sharing

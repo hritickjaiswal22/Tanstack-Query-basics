@@ -13,9 +13,13 @@ let todos: TodoItem[] = [
 ];
 let nextId = 4;
 
+const getRandomDelay = () =>
+  Math.floor(Math.random() * (3000 - 2000 + 1)) + 2000;
+
 export const handlers = [
   // GET /api/todos — return all todos
-  http.get("/api/todos", () => {
+  http.get("/api/todos", async () => {
+    await new Promise((resolve) => setTimeout(resolve, getRandomDelay()));
     return HttpResponse.json(todos);
   }),
 
@@ -26,6 +30,8 @@ export const handlers = [
     if (!body?.text?.trim()) {
       return HttpResponse.json({ error: "Text is required" }, { status: 400 });
     }
+
+    await new Promise((resolve) => setTimeout(resolve, getRandomDelay()));
 
     const newTodo: TodoItem = {
       id: nextId++,
@@ -38,13 +44,15 @@ export const handlers = [
   }),
 
   // DELETE /api/todos/:id — remove todo by id
-  http.delete("/api/todos/:id", ({ params }) => {
+  http.delete("/api/todos/:id", async ({ params }) => {
     const id = Number(params.id);
     const exists = todos.some((t) => t.id === id);
 
     if (!exists) {
       return HttpResponse.json({ error: "Todo not found" }, { status: 404 });
     }
+
+    await new Promise((resolve) => setTimeout(resolve, getRandomDelay()));
 
     todos = todos.filter((t) => t.id !== id);
 

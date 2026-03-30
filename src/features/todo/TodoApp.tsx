@@ -1,64 +1,58 @@
-import React, { useState, useMemo, useEffect, useCallback } from "react";
+import React, { useState, useMemo } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+
 import Input from "../../components/Input/Input";
 import Todo from "./Todo";
 import { fetchTodos, createTodo, deleteTodo } from "../../services/todoApi";
-import type { TodoItem } from "../../mocks/handlers";
 import styles from "./Todoapp.module.css";
 
 const TodoApp: React.FC = () => {
-  const [todos, setTodos] = useState<TodoItem[]>([]);
   const [inputValue, setInputValue] = useState("");
   const [searchValue, setSearchValue] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
 
-  // GET — load todos on mount
-  const loadTodos = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const data = await fetchTodos();
-      setTodos(data);
-    } catch {
-      setError("Failed to load todos.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const trimmedInput = inputValue.trim();
 
-  useEffect(() => {
-    loadTodos();
-  }, [loadTodos]);
-
-  // POST — add a new todo
-  const handleSubmit = async () => {
-    const trimmed = inputValue.trim();
-    if (!trimmed) return;
-    try {
-      setError(null);
-      const newTodo = await createTodo(trimmed);
-      setTodos((prev) => [...prev, newTodo]);
+  const {
+    data: todos,
+    status,
+    isRefetching,
+  } = useQuery({
+    queryKey: ["todos"],
+    queryFn: fetchTodos,
+  });
+  const { mutate: createTodoMutate, isError: isCreateError } = useMutation({
+    mutationFn: (newTodo: string) => {
+      return createTodo(newTodo);
+    },
+    onError: (error) => {
+      console.error("Failed to create todo:", error);
+    },
+    onSuccess: () => {
+      // THIS IS CRITICAL! Tell React Query to refetch
+      queryClient.invalidateQueries({ queryKey: ["todos"] });
       setInputValue("");
-    } catch {
-      setError("Failed to add todo.");
-    }
-  };
+    },
+  });
+  const { mutate: deleteTodoMutate, isError: isDeleteError } = useMutation({
+    mutationFn: (id: number) => {
+      return deleteTodo(id);
+    },
+    onError: (error) => {
+      console.error("Failed to delete todo:", error);
+    },
+    onSuccess: () => {
+      // THIS IS CRITICAL! Tell React Query to refetch
+      queryClient.invalidateQueries({ queryKey: ["todos"] });
+    },
+  });
 
-  // DELETE — remove a todo
-  const handleDelete = async (id: number) => {
-    try {
-      setError(null);
-      await deleteTodo(id);
-      setTodos((prev) => prev.filter((t) => t.id !== id));
-    } catch {
-      setError("Failed to delete todo.");
-    }
-  };
+  console.log(todos, status);
 
   const filteredTodos = useMemo(() => {
     const q = searchValue.trim().toLowerCase();
     if (!q) return todos;
-    return todos.filter((t) => t.text.toLowerCase().includes(q));
+    return todos?.filter((t) => t.text.toLowerCase().includes(q));
   }, [todos, searchValue]);
 
   return (
@@ -89,44 +83,52 @@ const TodoApp: React.FC = () => {
               onChange={(e) => setInputValue(e.target.value)}
               placeholder="What needs to be done?"
               onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => {
-                if (e.key === "Enter") handleSubmit();
+                if (e.key === "Enter") createTodoMutate(trimmedInput);
               }}
             />
           </div>
-          <button className={styles.submitBtn} onClick={handleSubmit}>
+          <button
+            className={styles.submitBtn}
+            onClick={() => createTodoMutate(trimmedInput)}
+          >
             Add
           </button>
         </div>
 
         {/* Error */}
-        {error && <p className={styles.errorMsg}>{error}</p>}
+        {(status === "error" || isCreateError || isDeleteError) && (
+          <p className={styles.errorMsg}>
+            {"Error occurred. Please try again later."}
+          </p>
+        )}
 
         <div className={styles.divider} />
 
         {/* Count */}
-        {!loading && todos.length > 0 && (
+        {status === "success" && todos.length > 0 && (
           <span className={styles.count}>
-            {filteredTodos.length} of {todos.length} tasks
+            {filteredTodos?.length} of {todos.length} tasks
           </span>
         )}
 
         {/* Todo list */}
         <div className={styles.todoList}>
-          {loading && <p className={styles.empty}>Loading...</p>}
-          {!loading && filteredTodos.length === 0 && (
+          {status === "pending" && <p className={styles.empty}>Loading...</p>}
+          {isRefetching && <p className={styles.empty}>Updating todos...</p>}
+          {status === "success" && filteredTodos?.length === 0 && (
             <p className={styles.empty}>
               {searchValue
                 ? "No matching todos."
                 : "Nothing here yet — add a task above!"}
             </p>
           )}
-          {!loading &&
-            filteredTodos.map((todo) => (
+          {status === "success" &&
+            filteredTodos?.map((todo) => (
               <Todo
                 key={todo.id}
                 id={todo.id}
                 text={todo.text}
-                onDelete={handleDelete}
+                onDelete={deleteTodoMutate}
               />
             ))}
         </div>
