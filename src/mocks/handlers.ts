@@ -19,12 +19,26 @@ const getRandomDelay = () =>
 export const handlers = [
   // GET /api/todos — return all todos
   http.get("/api/todos", async () => {
+    if (Math.random() < 0.5) {
+      return HttpResponse.json(
+        { error: "Getting todos failed" },
+        { status: 400 },
+      );
+    }
+
     await new Promise((resolve) => setTimeout(resolve, getRandomDelay()));
     return HttpResponse.json(todos);
   }),
 
   // POST /api/todos — accept { text }, return new todo with unique id
   http.post("/api/todos", async ({ request }) => {
+    if (Math.random() < 0.5) {
+      return HttpResponse.json(
+        { error: "Posting todos failed" },
+        { status: 400 },
+      );
+    }
+
     const body = (await request.json()) as { text: string };
 
     if (!body?.text?.trim()) {
@@ -45,6 +59,12 @@ export const handlers = [
 
   // DELETE /api/todos/:id — remove todo by id
   http.delete("/api/todos/:id", async ({ params }) => {
+    if (Math.random() < 0.5) {
+      return HttpResponse.json(
+        { error: "Deleting todos failed" },
+        { status: 400 },
+      );
+    }
     const id = Number(params.id);
     const exists = todos.some((t) => t.id === id);
 

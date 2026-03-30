@@ -5,6 +5,7 @@ import toast, { Toaster } from "react-hot-toast";
 import Input from "../../components/Input/Input";
 import Todo from "./Todo";
 import { fetchTodos, createTodo, deleteTodo } from "../../services/todoApi";
+import { type TodoItem } from "../../mocks/handlers";
 import styles from "./Todoapp.module.css";
 
 const TodoApp: React.FC = () => {
@@ -27,8 +28,32 @@ const TodoApp: React.FC = () => {
     mutationFn: (newTodo: string) => {
       return createTodo(newTodo);
     },
-    onError: (error) => {
+    onMutate: async (newTodo) => {
+      // Line 1: Cancel old fetches
+      await queryClient.cancelQueries({ queryKey: ["todos"] });
+
+      // Line 2: Save snapshot
+      const previousTodos = queryClient.getQueryData(["todos"]);
+      // Now previousTodos = [{ id: 1, title: "Buy milk" }]
+
+      // Update cache with new todo
+      queryClient.setQueryData(["todos"], (old: TodoItem[]) => [
+        ...old,
+        { id: Math.random(), text: newTodo },
+      ]);
+      // Cache = [{ id: 1, title: "Buy milk" }, { id: xxx, title: "Walk dog" }]
+
+      // Line 3: Return snapshot
+      return previousTodos; // ← Becomes context
+    },
+    onError: (error, variables, context) => {
       toast.error("Error creating todo");
+      // Line 4: Use context to rollback
+      if (context) {
+        // context = previousTodos from onMutate
+        queryClient.setQueryData(["todos"], context);
+        // Cache = [{ id: 1, title: "Buy milk" }]  ← Back to original!
+      }
     },
     onSuccess: () => {
       // THIS IS CRITICAL! Tell React Query to refetch
@@ -41,8 +66,31 @@ const TodoApp: React.FC = () => {
     mutationFn: (id: number) => {
       return deleteTodo(id);
     },
-    onError: (error) => {
+    onMutate: async (id) => {
+      // Line 1: Cancel old fetches
+      await queryClient.cancelQueries({ queryKey: ["todos"] });
+
+      // Line 2: Save snapshot
+      const previousTodos = queryClient.getQueryData(["todos"]);
+      // Now previousTodos = [{ id: 1, title: "Buy milk" }]
+
+      // Update cache with new todo
+      queryClient.setQueryData(["todos"], (old: TodoItem[]) =>
+        old.filter((t) => t.id !== id),
+      );
+      // Cache = [{ id: 1, title: "Buy milk" }, { id: xxx, title: "Walk dog" }]
+
+      // Line 3: Return snapshot
+      return previousTodos; // ← Becomes context
+    },
+    onError: (error, variables, context) => {
       toast.error("Error deleting todo");
+      // Line 4: Use context to rollback
+      if (context) {
+        // context = previousTodos from onMutate
+        queryClient.setQueryData(["todos"], context);
+        // Cache = [{ id: 1, title: "Buy milk" }]  ← Back to original!
+      }
     },
     onSuccess: () => {
       // THIS IS CRITICAL! Tell React Query to refetch
