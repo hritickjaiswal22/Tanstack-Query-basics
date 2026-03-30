@@ -109,6 +109,11 @@
   transform: scale(0.96);
 }
 
+.submitBtn:disabled {
+  background-color: #a08e60;
+  cursor: not-allowed;
+}
+
 .todoList {
   display: flex;
   flex-direction: column;
